@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AvailabilityWidget — Interactive Prototype v4.2</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+/*
+  --primary is the single client-configurable theme color.
+  Changing this one variable updates: active card border, expand trigger,
+  primary CTA, badge, chip active state, special badge.
+  Must remain a single solid color — tested with purple (#534AB7) as default.
+  Client overrides may be any color; ensure sufficient contrast on white.
+*/
+:root{
+  --primary:#534AB7;
+  --primary-light:#EEEDFE;
+  --primary-dark:#3C3489;
+  --green:#0F6E56;
+  --amber:#B7791F;
+  --amber-light:#FFFBEB;
+  --amber-border:#D69E2E;
+  --navy:#1A1A2E;
+  --text:#1a1a1a;
+  --text-sec:#666;
+  --text-ter:#999;
+  --border:#e0e0e0;
+  --border-light:#f0f0f0;
+  --bg:#f2f1ef;
+  --white:#ffffff;
+  --chat-bg:#ebebeb;
+}
+
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:28px 20px 80px;}
+
+/* header */
+.header{max-width:900px;margin:0 auto 24px;}
+.header-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px;}
+.title-label{font-size:11px;font-weight:600;color:var(--text-sec);text-transform:uppercase;letter-spacing:.08em;}
+.title-name{font-size:20px;font-weight:600;color:var(--navy);margin-top:2px;}
+.proto-badge{background:var(--navy);color:#EEEDFE;font-size:10px;font-weight:600;padding:4px 10px;border-radius:100px;letter-spacing:.06em;text-transform:uppercase;}
+.filter-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;}
+.filter-label{font-size:11px;color:var(--text-sec);font-weight:500;}
+
+/* chips */
+.chip{padding:6px 15px;border-radius:100px;font-size:12px;font-weight:500;cursor:pointer;border:1.5px solid var(--border);background:var(--white);color:var(--text-sec);transition:all .15s;font-family:'DM Sans',sans-serif;}
+.chip:hover{border-color:var(--primary);color:var(--primary);}
+.chip.a-default{background:var(--navy);color:#EEEDFE;border-color:var(--navy);}
+.chip.a-nevada{background:#185FA5;color:#fff;border-color:#185FA5;}
+.chip.a-minnesota{background:var(--amber);color:#fff;border-color:var(--amber);}
+.mode-chip{padding:5px 13px;border-radius:100px;font-size:11px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:var(--white);color:var(--text-sec);transition:all .15s;font-family:'DM Sans',sans-serif;}
+.mode-chip:hover{border-color:var(--primary);color:var(--primary);}
+.mode-chip.active{background:var(--primary-light);color:var(--primary-dark);border-color:var(--primary);}
+
+/* layout */
+.proto-body{max-width:900px;margin:0 auto;display:grid;grid-template-columns:390px 1fr;gap:28px;align-items:start;}
+
+/* state indicator */
+.state-ind{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:500;padding:5px 12px;border-radius:100px;margin-bottom:14px;}
+.si-default{background:#ececec;color:var(--text-sec);}
+.si-nevada{background:#E6F1FB;color:#185FA5;}
+.si-minnesota{background:var(--amber-light);color:var(--amber);}
+.si-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.si-default .si-dot{background:var(--text-sec);}
+.si-nevada .si-dot{background:#185FA5;}
+.si-minnesota .si-dot{background:var(--amber);}
+
+/* chat panel */
+.chat-panel{background:var(--chat-bg);border-radius:18px;padding:18px;}
+.chat-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--text-ter);margin-bottom:14px;}
+.user-msg{background:var(--primary);color:#EEEDFE;border-radius:14px 14px 4px 14px;padding:10px 14px;font-size:13px;line-height:1.5;margin-bottom:10px;margin-left:auto;max-width:82%;}
+.ai-msg{background:var(--white);border:0.5px solid var(--border);border-radius:4px 14px 14px 14px;padding:10px 14px;font-size:13px;line-height:1.55;margin-bottom:10px;max-width:92%;color:var(--text);}
+.rm-followup{background:var(--white);border:0.5px solid var(--border);border-radius:4px 14px 14px 14px;padding:10px 14px;font-size:13px;line-height:1.55;margin-top:10px;max-width:92%;color:var(--text);}
+.rm-term-best{color:var(--text);font-weight:500;}
+
+/* state disclaimers above widget */
+.disc-l1{font-size:11px;color:var(--text);line-height:1.65;margin-bottom:10px;padding-left:12px;border-left:2px solid #c8c8c8;}
+/* disc-mn removed — MN longform now uses disc-l1 styling */
+
+/* floor plan card */
+.fp-card{background:var(--white);border:0.5px solid var(--border);border-radius:10px;overflow:visible;margin-bottom:8px;transition:border-color .2s,opacity .2s;}
+.fp-card.expanded{border:1.5px solid var(--primary);}
+.fp-card.dimmed{opacity:0.42;pointer-events:none;}
+.fp-card.waitlist-card{border-style:dashed;}
+.fp-hdr{padding:12px 14px 10px;cursor:pointer;user-select:none;}
+.fp-hdr:hover{background:#fafafa;border-radius:10px 10px 0 0;}
+.fp-name{font-size:14px;font-weight:600;color:var(--text);margin-bottom:2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.fp-specs{font-size:11px;color:var(--text-sec);margin-bottom:10px;}
+
+/* special badge — click to expand inline */
+.special-fp{
+  display:inline-flex;align-items:center;gap:4px;
+  background:var(--primary-light);border:1px solid #AFA9EC;border-radius:100px;
+  padding:2px 9px 2px 6px;font-size:10px;font-weight:600;color:var(--primary-dark);
+  cursor:pointer;flex-shrink:0;user-select:none;
+}
+.special-fp svg{width:11px;height:11px;flex-shrink:0;}
+.special-fp:hover{background:#e0defe;}
+
+/* special expanded inline — click not hover */
+.special-inline{
+  background:#FAFAFF;border:1px solid #DDD6FE;
+  border-radius:6px;padding:9px 11px;
+  margin:0 14px 10px;font-size:11px;line-height:1.65;
+}
+.sp-inline-title{font-weight:600;color:var(--primary-dark);margin-bottom:4px;font-size:11px;}
+.sp-inline-strike{text-decoration:line-through;color:#aaa;font-size:11px;margin-bottom:2px;}
+.sp-inline-price{font-weight:700;font-size:13px;color:var(--text);margin-bottom:3px;}
+.sp-inline-desc{font-size:11px;color:var(--text-sec);}
+
+/* price */
+.tmlp-lbl{font-size:9px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-sec);margin-bottom:2px;line-height:1.3;}
+.tmlp-price{font-size:26px;font-weight:600;color:var(--text);line-height:1;margin-bottom:3px;}
+.tmlp-per{font-size:13px;font-weight:400;color:var(--text-sec);}
+
+/*
+  Context line: Move in [date] · [N]-month term
+  Base rent NOT shown here — it is woven into the Layer 2 disclaimer inside
+  the expanded card: "...includes base rent of $X,XXX.00..."
+  Never repeat base rent as a UI element (Mode B / TMLP only).
+*/
+.tmlp-ctx{font-size:11px;color:var(--text-sec);line-height:1.5;}
+.contact-pricing{font-size:18px;font-weight:500;color:var(--text-sec);font-style:italic;margin-bottom:3px;}
+
+/* expand trigger */
+.expand-trigger{border-top:0.5px solid var(--border-light);padding:8px 14px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:500;color:var(--primary);cursor:pointer;user-select:none;}
+.expand-trigger:hover{background:#fafafa;}
+.chevron{transition:transform .2s;display:inline-block;}
+.chevron.open{transform:rotate(90deg);}
+
+/* unit table */
+.unit-section{border-top:0.5px solid var(--border-light);}
+.unit-hdr{display:grid;grid-template-columns:64px 1fr 46px;padding:5px 14px;border-bottom:0.5px solid var(--border-light);}
+.unit-hdr span{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text-ter);line-height:1.35;}
+.unit-hdr .r{text-align:right;}
+.unit-row{display:grid;grid-template-columns:64px 1fr 46px;padding:8px 14px;border-bottom:0.5px solid var(--border-light);align-items:center;}
+.unit-row:last-of-type{border-bottom:none;}
+.unit-num{font-size:13px;font-weight:400;color:var(--text);}
+.unit-price{font-size:13px;font-weight:600;color:var(--text);text-align:right;}
+.unit-same{font-size:11px;color:var(--text-ter);text-align:right;font-style:italic;}
+
+/*
+  "View" plain text link per unit.
+  Links to cost calculator pre-populated with that specific unit.
+  "Calculate my Costs" CTA at bottom pre-populates with lowest-cost unit.
+  These are two distinct URL targets — do not conflate.
+*/
+.unit-view{font-size:12px;font-weight:500;color:var(--primary);cursor:pointer;text-align:right;}
+.unit-view:hover{text-decoration:underline;}
+
+/*
+  Layer 2 disclaimer — inside expanded card, before unit rows.
+  Uses CONVERSATIONAL disclaimer (not shortform).
+  This is Greystar-approved for chat contexts.
+  Minnesota exception: NO Layer 2 inside card — longform above satisfies requirement entirely.
+  Nevada: NV-specific conversational variant.
+  Default: standard conversational disclaimer with base rent woven in.
+*/
+.disc-l2{padding:10px 14px;border-top:0.5px solid var(--border-light);font-size:11px;color:var(--text-sec);line-height:1.65;}
+
+/* CTAs — Calculate my Costs is the ONLY button CTA in the widget */
+.cta-area{padding:10px 14px;border-top:0.5px solid var(--border-light);}
+.waitlist-area{padding:10px 14px;border-top:0.5px solid var(--border-light);}
+.cta-primary{width:100%;background:var(--primary);color:#EEEDFE;border:none;border-radius:100px;padding:10px 0;font-size:13px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;display:block;text-align:center;}
+.cta-primary:hover{background:var(--primary-dark);}
+.cta-waitlist{width:100%;background:none;border:1.5px solid var(--primary);border-radius:100px;padding:9px 0;font-size:13px;font-weight:500;color:var(--primary);cursor:pointer;font-family:'DM Sans',sans-serif;display:block;text-align:center;}
+.cta-waitlist:hover{background:var(--primary-light);}
+
+/* spec panel */
+.spec-panel{background:var(--white);border:0.5px solid var(--border);border-radius:14px;padding:20px;position:sticky;top:24px;}
+.spec-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--text-sec);margin-bottom:14px;padding-bottom:10px;border-bottom:0.5px solid var(--border-light);}
+.spec-item{display:flex;gap:8px;align-items:flex-start;margin-bottom:10px;}
+.spec-dot{width:17px;height:17px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:600;color:#fff;flex-shrink:0;margin-top:1px;}
+.sd-c{background:var(--green);}
+.sd-u{background:var(--primary);}
+.sd-w{background:var(--amber);}
+.sd-x{background:#C53030;}
+.spec-text{font-size:11px;color:var(--text-sec);line-height:1.55;}
+.spec-text strong{color:var(--text);font-weight:500;}
+.spec-rule{border:none;border-top:0.5px solid var(--border-light);margin:12px 0;}
+.prop-block{background:#f6f6f6;border-radius:6px;padding:10px 12px;font-family:'DM Mono',monospace;font-size:10px;color:var(--text-sec);line-height:1.9;margin-top:10px;}
+.prop-key{color:var(--primary);}
+.prop-val{color:var(--green);}
+.prop-comment{color:#aaa;}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div>
+      <div class="title-label">RentCafe ChatIQ</div>
+      <div class="title-name">AvailabilityWidget &mdash; Interactive Prototype v4.1</div>
+    </div>
+    <div class="proto-badge">Design Spec v4.2</div>
+  </div>
+  <div class="filter-row">
+    <span class="filter-label">State:</span>
+    <button class="chip a-default" onclick="setState('default',this)">Default</button>
+    <button class="chip" onclick="setState('nevada',this)">Nevada</button>
+    <button class="chip" onclick="setState('minnesota',this)">Minnesota</button>
+  </div>
+  <div class="filter-row">
+    <span class="filter-label">Price mode:</span>
+    <button class="chip a-default" id="chip-tmlp" onclick="setPriceMode('tmlp',this)">TMLP</button>
+    <button class="chip" id="chip-base" onclick="setPriceMode('base_rent',this)">Base Rent</button>
+  </div>
+  <div class="filter-row">
+    <span class="filter-label">Scenario:</span>
+    <button class="mode-chip active" onclick="setScenario('normal',this)">Standard results</button>
+    <button class="mode-chip" onclick="setScenario('rm',this)">Better rates available</button>
+    <button class="mode-chip" onclick="setScenario('waitlist',this)">No availability (waitlist)</button>
+    <button class="mode-chip" onclick="setScenario('specials',this)">With specials</button>
+  </div>
+</div>
+
+<div class="proto-body">
+  <div>
+    <div id="state-ind" class="state-ind si-default">
+      <div class="si-dot"></div>
+      <span id="state-label">Default state &mdash; all states except MN and NV</span>
+    </div>
+    <div class="chat-panel">
+      <div class="chat-label">Chat conversation</div>
+      <div id="chat-messages"></div>
+      <div id="widget-root"></div>
+    </div>
+  </div>
+  <div class="spec-panel" id="spec-panel"></div>
+</div>
+
+<script>
+var state = 'default';
+var scenario = 'normal';
+var expanded = {};
+var specialOpen = {};
+var priceMode = 'tmlp'; // 'tmlp' or 'base_rent'
+
+// ── Floor plan data ───────────────────────────────────────
+var FP = [
+  {
+    id:'chelsea', name:'Chelsea', specs:'2 bed \u00B7 1 bath \u00B7 800 sq ft',
+    tmlp:2100, baseRent:1900, baseRentVaries:false, pricesVary:false, unitCount:3,
+    special:{
+      type:'recurring',
+      strikeTmlp:2100, discounted:2000,
+      desc:'$100/mo off for the life of your lease \u00B7 Move-in by Jun 30, 2026'
+    },
+    units:[
+      {num:'#210', tmlp:2100},
+      {num:'#214', tmlp:2100},
+      {num:'#308', tmlp:2100}
+    ]
+  },
+  {
+    id:'camden', name:'Camden', specs:'2 bed \u00B7 2 bath \u00B7 1,000 sq ft',
+    tmlp:2450, baseRent:2200, baseRentVaries:true, pricesVary:true, unitCount:2,
+    special:{
+      type:'shortterm',
+      desc:'50% off your first month\u2019s rent \u00B7 Move-in by Jun 30, 2026'
+    },
+    units:[
+      {num:'#415', tmlp:2450},
+      {num:'#502', tmlp:2475}
+    ]
+  },
+  {
+    id:'mayfair', name:'Mayfair Plus', specs:'3 bed \u00B7 2 bath \u00B7 1,200 sq ft',
+    tmlp:2900, baseRent:2600, baseRentVaries:true, pricesVary:true, unitCount:5,
+    special:{
+      type:'onetime',
+      desc:'$50 off your application fee \u00B7 Apply by May 31, 2026'
+    },
+    units:[
+      {num:'#601', tmlp:2900},
+      {num:'#602', tmlp:2915},
+      {num:'#701', tmlp:2950}
+    ]
+  }
+];
+
+var FP_WAIT = [
+  {id:'chelsea', name:'Chelsea', specs:'2 bed \u00B7 1 bath \u00B7 800 sq ft', tmlp:2100},
+  {id:'camden',  name:'Camden',  specs:'2 bed \u00B7 2 bath \u00B7 1,000 sq ft', tmlp:null}
+];
+
+// ── Disclaimer strings ────────────────────────────────────
+// Layer 1 — above all cards
+var D_DEFAULT_L1 = 'Total monthly leasing prices include base rent, all mandatory monthly fees and any user-selected optional fees. Excludes variable or usage-based fees and required charges due at or prior to move-in or at move-out. Pricing and availability subject to change.';
+var D_NV_L1 = 'Total Monthly Leasing Price (TMLP) includes base rent, all monthly mandatory and any user-selected optional fees. Excludes variable/usage-based water, gas, and electric utility fees as permitted by applicable law, deposits, and required one-time fees due at or prior to move in, during tenancy, or at move-out. Pricing and availability subject to change.';
+var D_MN = 'Total Monthly Leasing Price includes base rent, all monthly mandatory and any user-selected optional fees. Excludes variable/usage-based utilities and services, deposits, and required one-time fees due at or prior to move-in or at move-out. The total price varies on selected options, third-party rates, and other variable factors. Security Deposit may change based on screening results but will not exceed legal maximums. Some items may be taxed under applicable law. All fees are subject to application and/or lease terms. Prices and availability subject to change. Utilities included in rent: None.';
+
+// Layer 2 — conversational disclaimer inside expanded card
+// Minnesota: NO Layer 2 — longform above satisfies requirement entirely
+// Default: base rent woven in — "includes base rent of $X,XXX.00"
+// Default (varying): "includes base rent starting at $X,XXX.00"
+// Nevada: NV-specific conversational variant
+var D_CONV_NV = 'Please note that pricing and availability are subject to change. The price quoted represents the Total Monthly Leasing Price, which includes base rent and fixed mandatory monthly fees, and excludes variable/usage-based water, gas, and electric utility fees.';
+
+function buildConvDefault(fp) {
+  var br = fp.baseRentVaries
+    ? 'base rent starting at $' + Number(fp.baseRent).toLocaleString('en-US',{minimumFractionDigits:2})
+    : 'base rent of $' + Number(fp.baseRent).toLocaleString('en-US',{minimumFractionDigits:2});
+  return 'Please note that pricing and availability are subject to change. The price quoted represents the Total Monthly Leasing Price, which includes ' + br + ' and fixed mandatory monthly fees.';
+}
+
+function fmt(n) {
+  return '$' + Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+
+function tagSVG() {
+  return '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>';
+}
+
+// ── Render card ───────────────────────────────────────────
+function renderCard(fp) {
+  var isExp = !!expanded[fp.id];
+  var anyExp = Object.keys(expanded).some(function(k){return expanded[k];});
+  var dimmed = anyExp && !isExp;
+  var showSpecial = (scenario === 'specials') && fp.special;
+  var spOpen = showSpecial && !!specialOpen[fp.id];
+
+  // Price label and context line depend on priceMode setting
+  // base_rent: base rent is the primary price, simple context line
+  // tmlp: TMLP is the primary price, base rent automatically shown on context line
+  //   (web chat supports visual hierarchy: TMLP bold/26px above, base rent non-bold/11px below)
+  var label, priceDisplay, ctx;
+
+  if (priceMode === 'base_rent') {
+    label = fp.pricesVary ? 'Base Rent starting at' : 'Base Rent';
+    priceDisplay = fmt(fp.baseRent);
+    ctx = 'Move in May 15, 2026 \u00B7 12-month term';
+  } else {
+    label = fp.pricesVary ? 'Total Monthly Leasing Price starting at' : 'Total Monthly Leasing Price';
+    priceDisplay = fmt(fp.tmlp);
+    var brLine = fp.baseRentVaries
+      ? 'Base rent from ' + fmt(fp.baseRent)
+      : 'Base rent ' + fmt(fp.baseRent);
+    ctx = brLine + ' \u00B7 Move in May 15, 2026 \u00B7 12-month term';
+  }
+
+  var classes = 'fp-card' + (isExp?' expanded':'') + (dimmed?' dimmed':'');
+
+  var html = '<div class="' + classes + '" id="card-' + fp.id + '">';
+
+  // header — click whole header to toggle
+  html += '<div class="fp-hdr" onclick="toggleCard(\'' + fp.id + '\')">';
+  html += '<div class="fp-name">' + fp.name;
+  if (showSpecial) {
+    html += ' <span class="special-fp" onclick="toggleSpecial(event,\'' + fp.id + '\')">' + tagSVG() + 'Special</span>';
+  }
+  html += '</div>';
+  html += '<div class="fp-specs">' + fp.specs + '</div>';
+  html += '<div class="tmlp-lbl">' + label + '</div>';
+  html += '<div class="tmlp-price">' + priceDisplay + '<span class="tmlp-per"> /mo</span></div>';
+  html += '<div class="tmlp-ctx">' + ctx + '</div>';
+  html += '</div>'; // fp-hdr
+
+  // special expanded inline — above expand trigger
+  if (spOpen) {
+    html += '<div class="special-inline">';
+    html += '<div class="sp-inline-title">' + tagSVG() + ' Special offer</div>';
+    if (fp.special.type === 'recurring') {
+      // Recurring monthly reduction — strike-through original price, show new price
+      html += '<div style="margin-bottom:5px;"><div style="font-size:9px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-sec);margin-bottom:2px;">Total Monthly Leasing Price Starting At</div><span style="text-decoration:line-through;color:#aaa;font-size:14px;font-weight:600;margin-right:8px;">' + fmt(fp.special.strikeTmlp) + '</span><span style="font-size:14px;font-weight:700;color:var(--text);">' + fmt(fp.special.discounted) + '</span></div>';
+    }
+    // Short-term or one-time — description only, no TMLP restatement, no strike-through
+    // Showing strike-through on a temporary or one-time discount implies permanent price change
+    html += '<div class="sp-inline-desc">' + fp.special.desc + '</div>';
+    html += '</div>';
+  }
+
+  // expand trigger
+  html += '<div class="expand-trigger" onclick="toggleCard(\'' + fp.id + '\')">';
+  html += '<span>' + (isExp ? 'Hide units' : 'See ' + fp.unitCount + ' available units') + '</span>';
+  html += '<span class="chevron' + (isExp?' open':'') + '">&#8250;</span>';
+  html += '</div>';
+
+  // expanded content
+  if (isExp) {
+    // Layer 2 — inside expanded card
+    // Base rent mode: simple one-line disclaimer only
+    // TMLP mode: conversational disclaimer (Greystar-approved for chat)
+    //   Minnesota: NO Layer 2 — longform above satisfies requirement entirely
+    //   Nevada: NV-specific conversational variant
+    //   Default: conversational with base rent woven in
+    var l2 = null;
+    if (priceMode === 'base_rent') {
+      if (state !== 'minnesota') {
+        l2 = 'Pricing and availability is subject to change.';
+      }
+    } else {
+      if (state !== 'minnesota') {
+        l2 = (state === 'nevada') ? D_CONV_NV : buildConvDefault(fp);
+      }
+    }
+
+    if (l2) {
+      html += '<div class="disc-l2">' + l2 + '</div>';
+    }
+
+    // unit rows
+    html += '<div class="unit-section">';
+    html += '<div class="unit-hdr"><span>Unit</span><span class="r">Total Monthly Leasing Price</span><span></span></div>';
+    fp.units.forEach(function(u) {
+      // Always show actual price with two decimal places — no acronyms
+      var unitPrice = priceMode === 'base_rent' ? fmt(u.tmlp - (fp.tmlp - fp.baseRent)) : fmt(u.tmlp);
+      html += '<div class="unit-row">';
+      html += '<span class="unit-num">' + u.num + '</span>';
+      html += '<span class="unit-price">' + unitPrice + '</span>';
+      // "View" links to calculator pre-populated for THIS specific unit
+      html += '<span class="unit-view">View &#8250;</span>';
+      html += '</div>';
+    });
+    html += '</div>'; // unit-section
+
+    // Calculate my Costs is the ONLY CTA button
+    // Links to calculator pre-populated with lowest-cost unit for this floor plan
+    html += '<div class="cta-area">';
+    html += '<button class="cta-primary">Calculate my Costs &#8599;</button>';
+    html += '</div>';
+  }
+
+  html += '</div>'; // fp-card
+  return html;
+}
+
+function renderWaitCard(fp) {
+  var priceHtml = fp.tmlp
+    ? '<div class="tmlp-lbl">Total Monthly Leasing Price starting at</div><div class="tmlp-price">' + fmt(fp.tmlp) + '<span class="tmlp-per"> /mo</span></div>'
+    : '<div class="contact-pricing">Contact for pricing</div>';
+  return '<div class="fp-card waitlist-card">' +
+    '<div class="fp-hdr" style="cursor:default;">' +
+    '<div class="fp-name">' + fp.name + '</div>' +
+    '<div class="fp-specs">' + fp.specs + '</div>' +
+    priceHtml + '</div>' +
+    '<div class="waitlist-area"><button class="cta-waitlist">Join the waitlist</button></div>' +
+    '</div>';
+}
+
+
+// ── Best Value widget ─────────────────────────────────────
+// Shows after user confirms they want better rate options.
+// Single floor plan, up to 3 move-in date + lease term configurations.
+// Each row is a specific configuration for the lowest cost unit.
+// Dates kept as close to user's requested date as possible.
+// Ordered lowest to highest TMLP.
+
+var BV_CONFIGS = [
+  { moveIn: 'May 15, 2026', term: '12-month term', tmlp: 1600, baseRent: 1500 },
+  { moveIn: 'May 22, 2026', term: '15-month term', tmlp: 1540, baseRent: 1450 },
+  { moveIn: 'Jun 1, 2026',  term: '18-month term', tmlp: 1490, baseRent: 1400 },
+];
+
+function buildBestValueWidget() {
+  var html = '';
+
+  // Layer 1 — same logic as main widget
+  // Base rent mode: universal disclaimer regardless of state
+  // TMLP mode: state-specific variants apply
+  if (priceMode === 'base_rent') {
+    html += '<div class="disc-l1">Pricing and availability is subject to change.</div>';
+  } else if (state === 'minnesota') {
+    html += '<div class="disc-l1">' + D_MN + '</div>';
+  } else {
+    html += '<div class="disc-l1">' + (state === 'nevada' ? D_NV_L1 : D_DEFAULT_L1) + '</div>';
+  }
+
+  html += '<div class="fp-card" style="margin-bottom:0;">';
+
+  // Header — floor plan context
+  html += '<div style="background:#F0F4F9;padding:8px 14px;border-bottom:0.5px solid var(--border-light);">';
+  html += '<div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:#1B2A4A;">Chelsea &mdash; Unit #210 &mdash; 2 bed · 1 bath · 800 sq ft</div>';
+  html += '</div>';
+
+  // Config rows
+  html += '<div style="padding:0;">';
+
+  // Column headers
+  html += '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;padding:6px 14px;border-bottom:0.5px solid var(--border-light);">';
+  html += '<span style="font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text-ter);">Move-in date</span>';
+  html += '<span style="font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text-ter);">Lease term</span>';
+  html += '<span style="font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text-ter);text-align:right;">Total Monthly<br>Leasing Price</span>';
+  html += '</div>';
+
+  BV_CONFIGS.forEach(function(cfg, i) {
+    var price = priceMode === 'base_rent' ? fmt(cfg.baseRent) : fmt(cfg.tmlp);
+    var isLast = i === BV_CONFIGS.length - 1;
+    var rowStyle = 'display:grid;grid-template-columns:1fr 1fr 1fr;padding:10px 14px;align-items:center;' + (isLast ? '' : 'border-bottom:0.5px solid var(--border-light);');
+    html += '<div style="' + rowStyle + '">';
+    html += '<span style="font-size:12px;color:var(--text);">' + cfg.moveIn + '</span>';
+    html += '<span style="font-size:12px;color:var(--text);">' + cfg.term + '</span>';
+    html += '<span style="font-size:13px;font-weight:600;color:var(--text);text-align:right;">' + price + '</span>';
+    html += '</div>';
+  });
+
+  html += '</div>'; // config rows
+
+  // Layer 2 — conversational disclaimer inside component (MN exception applies)
+  if (state !== 'minnesota' && priceMode !== 'base_rent') {
+    var l2 = state === 'nevada' ? D_CONV_NV : 'Please note that pricing and availability are subject to change. The prices quoted represent the Total Monthly Leasing Price, which includes base rent and fixed mandatory monthly fees.';
+    html += '<div class="disc-l2">' + l2 + '</div>';
+  } else if (state !== 'minnesota' && priceMode === 'base_rent') {
+    html += '<div class="disc-l2">Pricing and availability is subject to change.</div>';
+  }
+
+  html += '<div class="cta-area"><button class="cta-primary">Calculate my Costs ↗</button></div>';
+  html += '</div>'; // fp-card
+
+  return html;
+}
+
+// ── Render widget ─────────────────────────────────────────
+function renderWidget() {
+  var html = '';
+
+  // Layer 1 — disclaimer above all cards
+  // Base rent mode: universal simple disclaimer — no state-specific variants apply
+  //   (state variants exist to disclose mandatory fees included in TMLP, not relevant to base rent)
+  // TMLP mode: MN longform, NV shortform, or default shortform per state
+  if (priceMode === 'base_rent') {
+    html += '<div class="disc-l1">Pricing and availability is subject to change.</div>';
+  } else if (state === 'minnesota') {
+    html += '<div class="disc-l1">' + D_MN + '</div>';
+  } else {
+    html += '<div class="disc-l1">' + (state === 'nevada' ? D_NV_L1 : D_DEFAULT_L1) + '</div>';
+  }
+
+  // cards
+  if (scenario === 'waitlist') {
+    FP_WAIT.forEach(function(fp){html += renderWaitCard(fp);});
+  } else {
+    FP.forEach(function(fp){html += renderCard(fp);});
+  }
+
+  // RM follow-up — plain AI bubble after widget, not part of widget component
+  if (scenario === 'rm') {
+    html += '<div class="rm-followup">Are you flexible? We have better rates for different move-in dates and terms.</div>';
+    html += '<div class="user-msg" style="margin-left:auto;max-width:82%;background:var(--primary);color:#EEEDFE;border-radius:14px 14px 4px 14px;padding:10px 14px;font-size:13px;line-height:1.5;margin-bottom:10px;">Yes, show me.</div>';
+    html += '<div class="ai-msg" style="background:var(--white);border:0.5px solid var(--border);border-radius:4px 14px 14px 14px;padding:10px 14px;font-size:13px;line-height:1.55;margin-bottom:10px;max-width:92%;">Here are the best available rates for the Chelsea floor plan:</div>';
+    html += buildBestValueWidget();
+  }
+  document.getElementById('widget-root').innerHTML = html;
+}
+
+// ── Render chat messages ──────────────────────────────────
+function renderChat() {
+  var msgs = '';
+  if (scenario === 'rm') {
+    msgs += '<div class="user-msg">What 2-bedroom options do you have for May 15?</div>';
+    msgs += '<div class="ai-msg">Here are the 2-bedroom floor plans available starting May 15.</div>';
+  } else if (scenario === 'waitlist') {
+    msgs += '<div class="user-msg">Are there any 2-bedroom units available in May?</div>';
+    msgs += '<div class="ai-msg">There are no 2-bedroom units available for your move-in date. You can join the waitlist and we will notify you as soon as one becomes available.</div>';
+  } else if (scenario === 'specials') {
+    msgs += '<div class="user-msg">Show me 2+ bedroom options available May 15.</div>';
+    msgs += '<div class="ai-msg">Found <strong>3 floor plans</strong> matching your criteria. Chelsea has a current promotion &mdash; tap the badge to see details.</div>';
+  } else {
+    msgs += '<div class="user-msg">Show me 2+ bedroom options available May 15.</div>';
+    msgs += '<div class="ai-msg">Found <strong>3 floor plans</strong> matching your criteria. Tap any to see available units.</div>';
+  }
+  document.getElementById('chat-messages').innerHTML = msgs;
+}
+
+// ── Render spec panel ─────────────────────────────────────
+function renderSpec() {
+  var items = [];
+
+  // Universal items always shown
+  items.push({c:'sd-c', t:'<strong>showPriceAs setting (property-level)</strong> — two modes: <em>base_rent</em> shows base rent as primary price with simple disclaimer; <em>tmlp</em> shows Total Monthly Leasing Price as primary price, then automatically shows base rent on the context line where the channel supports the required visual hierarchy. Web chat supports it (bold/larger TMLP above, smaller non-bold base rent on context line). Email is a future option. SMS and voice cannot show base rent — no visual hierarchy available.'});
+  items.push({c:'sd-c', t:'<strong>--primary CSS variable</strong> \u2014 single client-configurable theme color. Purple (#534AB7) is the default. Changing this one variable updates active card border, expand trigger, primary CTA, special badge, and chip active state. Any solid color is supported.'});
+  items.push({c:'sd-c', t:'<strong>Context line: Move in [date] \u00B7 [N]-month term</strong> \u2014 always present below TMLP price. Priority: renter-provided date \u2192 next available date \u2192 fallback. Base rent is NOT on the context line \u2014 it is woven into the Layer 2 disclaimer.'});
+  items.push({c:'sd-c', t:'<strong>Calculate my Costs is the sole CTA button</strong> \u2014 links to cost calculator pre-populated with lowest-cost unit for the floor plan. "Schedule a tour" is removed from widget; it is a prompt-layer follow-up in chat, not a widget button.'});
+  items.push({c:'sd-u', t:'<strong>View \u203A per unit row</strong> \u2014 plain text link. Links to cost calculator pre-populated with that specific unit (distinct from the CTA which uses lowest-cost unit).'});
+  items.push({c:'sd-u', t:'<strong>Unit prices always shown explicitly</strong> \u2014 every unit row displays its actual price with two decimal places ($X,XXX.00). Column header reads "Total Monthly Leasing Price" in full \u2014 no acronyms at unit level.'});
+
+  if (state === 'minnesota') {
+    items.push({c:'sd-w', t:'<strong>Minnesota Layer 1:</strong> MN longform displayed above widget, before any pricing. Same styling as standard shortform (left border, plain text) but with the full MN-required content. Structurally required before pricing per Greystar spec.'});
+    items.push({c:'sd-w', t:'<strong>Minnesota Layer 2: NONE</strong> \u2014 no disclaimer inside expanded card. The MN longform above satisfies the adjacency requirement entirely. Adding a second disclaimer inside the card is not needed and not done.'});
+  } else if (state === 'nevada') {
+    items.push({c:'sd-w', t:'<strong>Nevada Layer 1:</strong> NV shortform with utility exclusions (water, gas, electric) above all cards.'});
+    items.push({c:'sd-c', t:'<strong>Nevada Layer 2:</strong> NV-specific conversational disclaimer inside expanded card. Adds the utility exclusion language to the conversational format. Base rent woven in when fixed.'});
+  } else {
+    items.push({c:'sd-c', t:'<strong>Default Layer 1 (shortform):</strong> Above all cards, outside card borders. One instance covers all floor plans. Satisfies "adjacent to pricing" requirement.'});
+    items.push({c:'sd-c', t:'<strong>Default Layer 2 (conversational):</strong> Inside expanded card, above unit rows. Uses Greystar-approved conversational format with base rent woven in: "...includes base rent of $1,900.00..." or "...includes base rent starting at $X..." when base rent varies.'});
+  }
+
+  if (scenario === 'rm') {
+    items.push({c:'sd-c', t:'<strong>Full end-to-end RM thread in one scenario</strong> \u2014 standard availability widget renders first, then closing line, then user confirms, then best value comparison component.'});
+    items.push({c:'sd-c', t:'<strong>Closing line is declarative</strong> \u2014 "Are you flexible? We have better rates for different move-in dates and terms." Only sent when better rates are confirmed to exist.'});
+    items.push({c:'sd-u', t:'<strong>Best value component</strong> \u2014 single floor plan, up to 3 move-in date + lease term configurations for the lowest cost unit. Grid: date | term | TMLP. Ordered lowest to highest price.'});
+    items.push({c:'sd-c', t:'<strong>Disclaimer applies to best value component</strong> \u2014 Layer 1 above, conversational Layer 2 inside. MN/NV rules same as main widget.'});
+  }
+
+  if (scenario === 'specials') {
+    items.push({c:'sd-u', t:'<strong>Three special types, three display patterns</strong> \u2014 Chelsea: recurring monthly reduction (strike-through + new price). Camden: short-term discount (description only). Mayfair: one-time fee discount (description only).'});
+    items.push({c:'sd-c', t:'<strong>Strike-through only for recurring monthly reductions</strong> \u2014 a permanent per-month reduction to TMLP. Strike-through on a one-time or short-term discount implies a permanent price change, which would be misleading.'});
+    items.push({c:'sd-u', t:'<strong>No TMLP restated for short-term or one-time offers</strong> \u2014 description text only. The TMLP on the card above already covers pricing disclosure. These specials are additive context, not price modifications.'});
+    items.push({c:'sd-u', t:'<strong>Badge click-to-expand inline</strong> \u2014 expands below floor plan name, above expand trigger. Click again to collapse.'});
+  }
+
+  if (scenario === 'waitlist') {
+    items.push({c:'sd-x', t:'<strong>Waitlist state</strong> \u2014 dashed border, no expand trigger. TMLP shown if available; "Contact for pricing" if not. Join waitlist is the sole CTA.'});
+  }
+
+  var html = '<div class="spec-title">Spec callouts \u2014 ' + scenario + ' / ' + state + '</div>';
+  items.forEach(function(item) {
+    var icon = item.c==='sd-c'?'\u2713':item.c==='sd-w'?'\u2605':item.c==='sd-x'?'\u2715':'\u21B3';
+    html += '<div class="spec-item"><div class="spec-dot ' + item.c + '">' + icon + '</div><div class="spec-text">' + item.t + '</div></div>';
+  });
+
+  html += '<div class="spec-rule"></div>';
+  html += '<div class="spec-title" style="margin-bottom:8px;">Active props</div>';
+  html += '<div class="prop-block">';
+  html += '<span class="prop-key">disclaimerVariant</span>: <span class="prop-val">"' + state + '"</span><br>';
+  html += '<span class="prop-key">scenario</span>: <span class="prop-val">"' + scenario + '"</span><br>';
+  html += '<span class="prop-key">channel</span>: <span class="prop-val">"webchat"</span><br>';
+  html += '<span class="prop-key">showPriceAs</span>: <span class="prop-val">"' + priceMode + '"</span><br>';
+  html += '<span class="prop-comment">// base_rent: simple price label + disclaimer</span><br>';
+  html += '<span class="prop-comment">// tmlp: TMLP primary + base rent on context line (web chat only)</span><br>';
+  html += '<span class="prop-key">disclaimerL2</span>: <span class="prop-val">"' + (state==='minnesota'?'none':'conversational') + '"</span><br>';
+  html += '<span class="prop-key">ctaPrimary</span>: <span class="prop-val">"calculate_my_costs"</span><br>';
+  html += '<span class="prop-comment">// --primary: #534AB7 (client-configurable)</span>';
+  html += '</div>';
+
+  document.getElementById('spec-panel').innerHTML = html;
+}
+
+// ── Interactions ──────────────────────────────────────────
+function toggleCard(id) {
+  var was = !!expanded[id];
+  expanded = {};
+  if (!was) expanded[id] = true;
+  renderWidget();
+}
+
+function toggleSpecial(e, id) {
+  e.stopPropagation();
+  specialOpen[id] = !specialOpen[id];
+  renderWidget();
+}
+
+function setPriceMode(mode, btn) {
+  priceMode = mode;
+  expanded = {};
+  specialOpen = {};
+  document.querySelectorAll('#chip-tmlp, #chip-base').forEach(function(c){c.className='chip';});
+  btn.className = 'chip a-default';
+  renderAll();
+}
+
+function setState(s, btn) {
+  state = s;
+  expanded = {};
+  specialOpen = {};
+  document.querySelectorAll('.chip').forEach(function(c){c.className='chip';});
+  btn.className = 'chip a-' + s;
+  var ind = document.getElementById('state-ind');
+  ind.className = 'state-ind si-' + s;
+  var labels = {
+    default:'Default state \u2014 all states except MN and NV',
+    nevada:'Nevada \u2014 NV-specific utility exclusions apply',
+    minnesota:'Minnesota \u2014 longform required before pricing'
+  };
+  ind.innerHTML = '<div class="si-dot"></div><span>' + labels[s] + '</span>';
+  renderAll();
+}
+
+function setScenario(s, btn) {
+  scenario = s;
+  expanded = {};
+  specialOpen = {};
+  document.querySelectorAll('.mode-chip').forEach(function(c){c.classList.remove('active');});
+  btn.classList.add('active');
+  renderAll();
+}
+
+function renderAll() { renderChat(); renderWidget(); renderSpec(); }
+renderAll();
+</script>
+</body>
+</html>
